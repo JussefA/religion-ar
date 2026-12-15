@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#102a43" />
+    <title>Religion AR | Lecciones interactivas</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://unpkg.com/three@0.171.0/build/three.module.js",
+          "three/addons/": "https://unpkg.com/three@0.171.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="#viewer" aria-label="Religion AR inicio">
+        <span class="brand-mark">RA</span>
+        <span>Religion AR</span>
+      </a>
+      <nav class="tabs" aria-label="Secciones">
+        <button class="tab is-active" data-view="viewer">Visor</button>
+        <button class="tab" data-view="editor">Editor local</button>
+      </nav>
+      <span class="status-pill"><span class="status-dot"></span> Sin conexión requerida</span>
+    </header>
+
+    <main>
+      <section id="viewer" class="view is-visible">
+        <div class="page-heading">
+          <div>
+            <p class="eyebrow">Lección actual</p>
+            <h1 id="lesson-title">Cargando lección...</h1>
+            <p id="lesson-description" class="muted">Prepara una lección desde el editor local.</p>
+          </div>
+          <div class="viewer-actions">
+            <button id="enter-ar" class="button button-primary"><span>◉</span> Ver en mi espacio</button>
+            <button id="reset-view" class="button button-secondary" title="Restablecer vista">↺ Restablecer</button>
+          </div>
+        </div>
+
+        <div class="viewer-layout">
+          <div class="stage-shell">
+            <div id="viewer-stage" class="stage" aria-label="Vista 3D del modelo"></div>
+            <div class="stage-hint">Arrastra para rotar · Pellizca o usa la rueda para acercar</div>
+            <div id="viewer-message" class="stage-message" hidden></div>
+          </div>
+          <aside class="side-panel">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">Contenido</p>
+                <h2 id="annotation-count">Escrituras</h2>
+              </div>
+              <span class="count-badge">03</span>
+            </div>
+            <div id="annotation-list" class="annotation-list"></div>
+            <div class="info-note">
+              <span class="note-icon">i</span>
+              <p>El modo 3D funciona en cualquier navegador moderno. La experiencia AR requiere un dispositivo compatible.</p>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <section id="editor" class="view">
+        <div class="page-heading editor-heading">
+          <div>
+            <p class="eyebrow">Herramienta privada</p>
+            <h1>Prepara tu próxima lección</h1>
+            <p class="muted">Configura el modelo y los textos desde tu computadora. Nada se guarda en un servidor.</p>
+          </div>
+          <button id="export-lesson" class="button button-primary"><span>↓</span> Exportar lección</button>
+        </div>
+
+        <div class="editor-layout">
+          <div class="stage-shell editor-stage-shell">
+            <div id="editor-stage" class="stage" aria-label="Vista previa del editor"></div>
+            <div class="stage-hint">Arrastra una escritura para colocarla · Usa X, Y y Z para precisión</div>
+          </div>
+          <aside class="editor-panel">
+            <div class="form-section">
+              <div class="section-title"><span class="section-number">01</span><h2>Datos de la lección</h2></div>
+              <label>Título<input id="edit-title" type="text" value="El templo de Salomón" /></label>
+              <label>Descripción<textarea id="edit-description" rows="3">Una introducción al templo y su significado.</textarea></label>
+            </div>
+            <div class="form-section">
+              <div class="section-title"><span class="section-number">02</span><h2>Modelo 3D</h2></div>
+              <label class="file-input">Cargar archivo .glb<input id="model-file" type="file" accept=".glb,model/gltf-binary" /></label>
+              <p id="model-name" class="file-name">Usando modelo de demostración</p>
+            </div>
+            <div class="form-section annotations-section">
+              <div class="section-title"><span class="section-number">03</span><h2>Textos alrededor</h2><button id="add-annotation" class="icon-button" title="Agregar texto">+</button></div>
+              <div id="editor-annotations" class="editor-annotations"></div>
+            </div>
+          </aside>
+        </div>
+      </section>
+    </main>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="src/app.js"></script>
+  </body>
+</html>

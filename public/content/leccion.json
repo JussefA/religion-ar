@@ -1,0 +1,10 @@
+{
+  "titulo": "El templo de Salomón",
+  "descripcion": "Una introducción al templo y su significado.",
+  "modelo": "https://modelviewer.dev/shared-assets/models/Astronaut.glb",
+  "textos": [
+    { "id": "uno", "contenido": "1 Reyes 6:1", "posicion": [0.9, 1.35, 0], "color": "#F0B429", "tamano": 0.18 },
+    { "id": "dos", "contenido": "Un lugar de encuentro", "posicion": [-1.0, 1.1, 0.15], "color": "#2169D3", "tamano": 0.16 },
+    { "id": "tres", "contenido": "La presencia de Dios", "posicion": [0, 1.85, -0.2], "color": "#36B37E", "tamano": 0.16 }
+  ]
+}
