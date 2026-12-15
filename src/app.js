@@ -192,7 +192,7 @@ function setupStage(element, { editor = false } = {}) {
       currentModel.scale.setScalar(scale);
       currentModel.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
       root.add(currentModel);
-      state.lesson.textos.forEach(addLabel);
+      setAnnotations(state.lesson.textos);
     }, undefined, () => {
       showToast('No se pudo cargar el modelo. Revisa el archivo o la conexión.');
     });
@@ -316,10 +316,15 @@ function setupStage(element, { editor = false } = {}) {
     loadModel,
     setAnnotations,
     reset,
-    enterAR: () => {
+    enterAR: async () => {
       if (editor) return;
       if (!navigator.xr) {
         showToast('Este dispositivo no ofrece WebXR. Usa la vista 3D.');
+        return;
+      }
+      const supported = await navigator.xr.isSessionSupported?.('immersive-ar');
+      if (supported === false) {
+        showToast('Este dispositivo o navegador no es compatible con AR.');
         return;
       }
       arButton.click();
