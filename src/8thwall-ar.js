@@ -46,8 +46,10 @@ function initScenePipelineModule({ modelUrl, annotations }) {
     name: 'religion-ar-scene',
     onStart: ({ canvas }) => {
       const { scene, camera, renderer } = window.XR8.Threejs.xrScene();
+      const isAndroid = /Android/i.test(navigator.userAgent);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
-      renderer.shadowMap.enabled = true;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isAndroid ? 1.25 : 1.75));
+      renderer.shadowMap.enabled = !isAndroid;
       scene.add(new THREE.HemisphereLight(0xffffff, 0x7890a4, 2.2));
       const key = new THREE.DirectionalLight(0xffffff, 2.4);
       key.position.set(3, 5, 4);
@@ -69,19 +71,21 @@ function initScenePipelineModule({ modelUrl, annotations }) {
         model.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
         model.traverse((node) => {
           if (node.isMesh) {
-            node.castShadow = true;
-            node.receiveShadow = true;
+            node.castShadow = !isAndroid;
+            node.receiveShadow = !isAndroid;
           }
         });
         root.add(model);
       });
 
-      const ground = new THREE.Mesh(
-        new THREE.PlaneGeometry(2000, 2000).rotateX(-Math.PI / 2),
-        new THREE.ShadowMaterial({ opacity: 0.28 })
-      );
-      ground.receiveShadow = true;
-      scene.add(ground);
+      if (!isAndroid) {
+        const ground = new THREE.Mesh(
+          new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2),
+          new THREE.ShadowMaterial({ opacity: 0.28 })
+        );
+        ground.receiveShadow = true;
+        scene.add(ground);
+      }
       camera.position.set(0, 2, 2);
       window.XR8.XrController.updateCameraProjectionMatrix({ origin: camera.position, facing: camera.quaternion });
       canvas.addEventListener('touchmove', (event) => event.preventDefault(), { passive: false });
