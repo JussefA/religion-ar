@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { ARButton } from 'three/addons/webxr/ARButton.js';
+import { start8thWallAR } from './8thwall-ar.js';
 
 const DEMO_MODEL = 'https://modelviewer.dev/shared-assets/models/Astronaut.glb';
 const state = {
@@ -32,7 +32,6 @@ function setupStage(element, { editor = false } = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.xr.enabled = !editor;
   element.appendChild(renderer.domElement);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
@@ -251,50 +250,6 @@ function setupStage(element, { editor = false } = {}) {
   window.addEventListener('pointerup', stopDragging);
   window.addEventListener('pointercancel', stopDragging);
 
-  if (!editor) {
-    const arButton = ARButton.createButton(renderer, { requiredFeatures: ['hit-test'] });
-    arButton.style.display = 'none';
-    element.appendChild(arButton);
-    renderer.xr.addEventListener('sessionstart', async () => {
-      root.visible = false;
-      reticle.visible = false;
-      const session = renderer.xr.getSession();
-      viewerReferenceSpace = await renderer.xr.getReferenceSpace();
-      const viewerSpace = await session.requestReferenceSpace('viewer');
-      hitTestSource = await session.requestHitTestSource({ space: viewerSpace });
-    });
-    renderer.xr.addEventListener('sessionend', () => {
-      hitTestSource = null;
-      viewerReferenceSpace = null;
-      reticle.visible = false;
-      root.visible = true;
-    });
-    const controller = renderer.xr.getController(0);
-    controller.addEventListener('select', () => {
-      if (reticle.visible) {
-        root.position.setFromMatrixPosition(reticle.matrix);
-        root.visible = true;
-      }
-    });
-    renderer.xr.getController(0).addEventListener('selectstart', () => {});
-    scene.add(controller);
-    renderer.setAnimationLoop((time, frame) => {
-      if (frame && hitTestSource && viewerReferenceSpace && !root.visible) {
-        const results = frame.getHitTestResults(hitTestSource);
-        if (results.length) {
-          const pose = results[0].getPose(viewerReferenceSpace);
-          reticle.visible = true;
-          reticle.matrix.fromArray(pose.transform.matrix);
-        } else {
-          reticle.visible = false;
-        }
-      }
-      controls.update();
-      updateOverlayPositions();
-      renderer.render(scene, camera);
-    });
-  }
-
   function selectAnnotation(id) {
     state.selectedAnnotation = id;
     $$('.editor-annotation').forEach((item) => item.classList.toggle('is-selected', item.dataset.id === id));
@@ -318,16 +273,12 @@ function setupStage(element, { editor = false } = {}) {
     reset,
     enterAR: async () => {
       if (editor) return;
-      if (!navigator.xr) {
-        showToast('Este dispositivo no ofrece WebXR. Usa la vista 3D.');
-        return;
+      try {
+        await start8thWallAR({ modelUrl: state.modelUrl, annotations: state.lesson.textos });
+      } catch (error) {
+        console.error(error);
+        showToast('No se pudo iniciar AR. Revisa permisos de cámara y HTTPS.');
       }
-      const supported = await navigator.xr.isSessionSupported?.('immersive-ar');
-      if (supported === false) {
-        showToast('Este dispositivo o navegador no es compatible con AR.');
-        return;
-      }
-      arButton.click();
     },
   };
 }
