@@ -16,6 +16,27 @@ const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 const loader = new GLTFLoader();
 
+function normalizeAnnotations(annotations = []) {
+  return annotations.map((item, index) => {
+    const legacy = String(item.contenido || '');
+    const separator = legacy.indexOf(':');
+    const referencia = String(item.referencia ?? (separator >= 0 ? `${legacy.slice(0, separator + 1)}` : legacy));
+    const texto = String(item.texto ?? (separator >= 0 ? legacy.slice(separator + 1).trim() : ''));
+    return {
+      ...item,
+      id: item.id || `texto-${index + 1}`,
+      referencia,
+      texto,
+      contenido: `${referencia}${texto ? ` ${texto}` : ''}`,
+      posicion: Array.isArray(item.posicion) ? item.posicion : [0, 1.5, 0],
+    };
+  });
+}
+
+function annotationLabel(item) {
+  return item.referencia || item.contenido || 'Sin referencia';
+}
+
 function showToast(message) {
   const toast = $('#toast');
   toast.textContent = message;
@@ -116,7 +137,7 @@ function setupStage(element, { editor = false } = {}) {
     context.font = '700 34px Arial';
     context.textAlign = 'center';
     context.textBaseline = 'middle';
-    context.fillText(annotation.contenido, 256, 64, 450);
+    context.fillText(annotation.referencia || annotation.contenido, 256, 64, 450);
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false }));
@@ -130,7 +151,7 @@ function setupStage(element, { editor = false } = {}) {
     const overlay = document.createElement('button');
     overlay.type = 'button';
     overlay.className = 'annotation-overlay';
-    overlay.textContent = annotation.contenido;
+    overlay.textContent = annotation.referencia || annotation.contenido;
     overlay.dataset.annotationId = annotation.id;
     overlay.style.backgroundColor = `${annotation.color || '#2169D3'}E8`;
     overlay.style.display = 'block';
@@ -274,7 +295,7 @@ function setupStage(element, { editor = false } = {}) {
     enterAR: async () => {
       if (editor) return;
       try {
-        await start8thWallAR({ modelUrl: state.modelUrl, annotations: state.lesson.textos });
+        await start8thWallAR({ modelUrl: state.modelUrl, annotations: state.lesson.textos, links: state.lesson.links || [] });
       } catch (error) {
         console.error(error);
         showToast('No se pudo iniciar AR. Revisa permisos de cámara y HTTPS.');
@@ -293,14 +314,16 @@ function renderLesson() {
   $('#edit-description').value = state.lesson.descripcion;
   $('#annotation-count').textContent = `Escrituras (${state.lesson.textos.length})`;
   $('.count-badge').textContent = String(state.lesson.textos.length).padStart(2, '0');
-  $('#annotation-list').innerHTML = state.lesson.textos.map((item, index) => `<div class="annotation-item"><span class="annotation-number">${String(index + 1).padStart(2, '0')}</span><div><strong>${escapeHtml(item.contenido)}</strong><span>Texto flotante alrededor del modelo</span></div></div>`).join('');
+  $('#annotation-list').innerHTML = state.lesson.textos.map((item, index) => `<div class="annotation-item"><span class="annotation-number">${String(index + 1).padStart(2, '0')}</span><div><strong>${escapeHtml(annotationLabel(item))}</strong>${item.texto ? `<span>${escapeHtml(item.texto)}</span>` : '<span>Texto flotante alrededor del modelo</span>'}</div></div>`).join('');
+  renderResourceLinks();
+  renderEditorLinks();
   viewerStage.setAnnotations(state.lesson.textos);
   editorStage.setAnnotations(state.lesson.textos);
   renderEditorAnnotations();
 }
 
 function renderEditorAnnotations() {
-  $('#editor-annotations').innerHTML = state.lesson.textos.map((item, index) => `<div class="editor-annotation" data-id="${item.id}"><div class="annotation-row"><input data-field="contenido" data-id="${item.id}" value="${escapeAttribute(item.contenido)}" aria-label="Texto ${index + 1}" /><button class="delete-button" data-delete="${item.id}" title="Eliminar texto">×</button></div><div class="position-grid"><label>X<input type="number" step="0.1" data-field="x" data-id="${item.id}" value="${item.posicion[0]}" /></label><label>Y<input type="number" step="0.1" data-field="y" data-id="${item.id}" value="${item.posicion[1]}" /></label><label>Z<input type="number" step="0.1" data-field="z" data-id="${item.id}" value="${item.posicion[2]}" /></label></div></div>`).join('');
+  $('#editor-annotations').innerHTML = state.lesson.textos.map((item, index) => `<div class="editor-annotation" data-id="${item.id}"><div class="annotation-row"><label>Referencia<input data-field="referencia" data-id="${item.id}" value="${escapeAttribute(item.referencia)}" aria-label="Referencia ${index + 1}" /></label><button class="delete-button" data-delete="${item.id}" title="Eliminar texto">×</button></div><label>Texto de la escritura<textarea rows="3" data-field="texto" data-id="${item.id}" aria-label="Texto de la escritura ${index + 1}">${escapeHtml(item.texto)}</textarea></label><div class="position-grid"><label>X<input type="number" step="0.1" data-field="x" data-id="${item.id}" value="${item.posicion[0]}" /></label><label>Y<input type="number" step="0.1" data-field="y" data-id="${item.id}" value="${item.posicion[1]}" /></label><label>Z<input type="number" step="0.1" data-field="z" data-id="${item.id}" value="${item.posicion[2]}" /></label></div></div>`).join('');
 }
 
 function syncEditorAnnotationInputs(annotation) {
@@ -312,6 +335,18 @@ function syncEditorAnnotationInputs(annotation) {
   });
 }
 
+function renderEditorLinks() {
+  const container = $('#editor-links');
+  if (!container) return;
+  container.innerHTML = (state.lesson.links || []).map((link, index) => `<div class="editor-link" data-link-index="${index}"><div class="annotation-row"><label>Nombre<input data-link-field="titulo" data-link-index="${index}" value="${escapeAttribute(link.titulo || '')}" /></label><button class="delete-button" data-delete-link="${index}" title="Eliminar enlace">×</button></div><label>URL<input type="url" data-link-field="url" data-link-index="${index}" value="${escapeAttribute(link.url || '')}" placeholder="https://..." /></label></div>`).join('');
+}
+
+function renderResourceLinks() {
+  const links = state.lesson.links || [];
+  $('#resource-dock').hidden = !links.length;
+  $('#resource-links').innerHTML = links.map((link) => `<a class="resource-link" href="${escapeAttribute(link.url)}" target="_blank" rel="noreferrer">${escapeHtml(link.titulo || 'Abrir recurso')} ↗</a>`).join('');
+}
+
 function escapeHtml(value) { return String(value).replace(/[&<>'"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char])); }
 function escapeAttribute(value) { return escapeHtml(value); }
 
@@ -320,6 +355,7 @@ async function loadLesson() {
     const response = await fetch('content/leccion.json');
     if (!response.ok) throw new Error('lesson');
     state.lesson = await response.json();
+    state.lesson.textos = normalizeAnnotations(state.lesson.textos);
     state.modelUrl = /^https?:\/\//.test(state.lesson.modelo) || state.lesson.modelo.startsWith('/')
       ? state.lesson.modelo
       : `content/${state.lesson.modelo}`;
@@ -348,7 +384,7 @@ $('#enter-ar').addEventListener('click', () => viewerStage.enterAR());
 $('#edit-title').addEventListener('input', (event) => { state.lesson.titulo = event.target.value; renderLesson(); });
 $('#edit-description').addEventListener('input', (event) => { state.lesson.descripcion = event.target.value; renderLesson(); });
 $('#add-annotation').addEventListener('click', () => {
-  state.lesson.textos.push({ id: crypto.randomUUID(), contenido: 'Nueva escritura', posicion: [0, 1.5, 0], color: '#2169D3', tamano: 0.16 });
+  state.lesson.textos.push({ id: crypto.randomUUID(), referencia: 'Nueva referencia:', texto: 'Escribe aquí el texto de la escritura.', contenido: 'Nueva referencia: Escribe aquí el texto de la escritura.', posicion: [0, 1.5, 0], color: '#2169D3', tamano: 0.16 });
   renderLesson();
 });
 $('#editor-annotations').addEventListener('click', (event) => {
@@ -362,12 +398,32 @@ $('#editor-annotations').addEventListener('input', (event) => {
   const item = state.lesson.textos.find((entry) => entry.id === id);
   if (!item) return;
   const field = event.target.dataset.field;
-  if (field === 'contenido') item.contenido = event.target.value;
+  if (field === 'referencia') item.referencia = event.target.value;
+  if (field === 'texto') item.texto = event.target.value;
   if (field === 'x') item.posicion[0] = Number(event.target.value);
   if (field === 'y') item.posicion[1] = Number(event.target.value);
   if (field === 'z') item.posicion[2] = Number(event.target.value);
+  item.contenido = `${item.referencia || ''}${item.texto ? ` ${item.texto}` : ''}`.trim();
   viewerStage.setAnnotations(state.lesson.textos);
   editorStage.setAnnotations(state.lesson.textos);
+});
+$('#editor-links').addEventListener('click', (event) => {
+  const index = event.target.dataset.deleteLink;
+  if (index === undefined) return;
+  state.lesson.links.splice(Number(index), 1);
+  renderLesson();
+});
+$('#editor-links').addEventListener('input', (event) => {
+  const index = Number(event.target.dataset.linkIndex);
+  const field = event.target.dataset.linkField;
+  if (!field || !state.lesson.links[index]) return;
+  state.lesson.links[index][field] = event.target.value;
+  renderResourceLinks();
+});
+$('#add-link').addEventListener('click', () => {
+  state.lesson.links = state.lesson.links || [];
+  state.lesson.links.push({ titulo: 'Nuevo recurso', url: 'https://' });
+  renderLesson();
 });
 $('#model-file').addEventListener('change', (event) => {
   const file = event.target.files[0];
