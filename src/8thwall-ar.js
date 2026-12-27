@@ -46,18 +46,23 @@ function createCanvasSprite(text, color, width = 512, height = 128, fontSize = 3
 function createLabel(annotation) {
   const group = new THREE.Group();
   const size = annotation.tamano || 0.16;
-  const header = createCanvasSprite(`${annotation.referencia || annotation.contenido || 'Escritura'}  ▼`, annotation.color, 512, 128, 28);
-  header.scale.set(size * 3.2, size * 0.8, 1);
+  const header = createCanvasSprite(annotation.referencia || annotation.contenido || 'Escritura', annotation.color, 512, 128, 28);
+  header.scale.set(size * 3.0, size * 0.8, 1);
   header.userData.isLabelHeader = true;
+  header.position.x = -size * 0.2;
+  const arrow = createCanvasSprite('▼', annotation.color, 128, 128, 34);
+  arrow.scale.set(size * 0.62, size * 0.62, 1);
+  arrow.position.x = size * 1.55;
+  arrow.userData.isLabelArrow = true;
   const detail = createCanvasSprite(annotation.texto || '', annotation.color, 720, 260, 26);
-  detail.position.y = -size * 1.15;
+  detail.position.y = -size * 1.85;
   detail.scale.set(size * 4.2, size * 1.55, 1);
   detail.visible = false;
   detail.userData.isLabelDetail = true;
   group.position.fromArray(annotation.posicion || [0, 1.5, 0]);
   group.userData.annotationId = annotation.id;
-  group.add(header, detail);
-  return { group, header };
+  group.add(header, arrow, detail);
+  return { group, interactive: [header, arrow], arrow };
 }
 
 function initScenePipelineModule({ modelUrl, annotations }) {
@@ -78,10 +83,10 @@ function initScenePipelineModule({ modelUrl, annotations }) {
 
       const root = new THREE.Group();
       scene.add(root);
-      const labelHeaders = [];
+      const labelEntries = [];
       annotations.forEach((annotation) => {
         const label = createLabel(annotation);
-        labelHeaders.push(label.header);
+        labelEntries.push(label);
         root.add(label.group);
       });
       loader.load(modelUrl, (gltf) => {
@@ -105,22 +110,70 @@ function initScenePipelineModule({ modelUrl, annotations }) {
 
       let gesture = null;
       let moved = false;
+      let placed = false;
       const pointer = (touch) => {
         const rect = canvas.getBoundingClientRect();
         return { x: ((touch.clientX - rect.left) / rect.width) * 2 - 1, y: -((touch.clientY - rect.top) / rect.height) * 2 + 1 };
       };
       const distance = (touches) => Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
       const angle = (touches) => Math.atan2(touches[1].clientY - touches[0].clientY, touches[1].clientX - touches[0].clientX);
+      const placeAtScreenPoint = (touch) => {
+        const rect = canvas.getBoundingClientRect();
+        const x = THREE.MathUtils.clamp((touch.clientX - rect.left) / rect.width, 0, 1);
+        const y = THREE.MathUtils.clamp((touch.clientY - rect.top) / rect.height, 0, 1);
+        try {
+          const hits = window.XR8.XrController.hitTest(x, y, ['FEATURE_POINT', 'ESTIMATED_SURFACE', 'DETECTED_SURFACE']);
+          const hit = hits?.[0];
+          if (hit?.position) {
+            // El modelo se normaliza con la base en Y=0; usamos el punto detectado solo para X/Z.
+            root.position.set(hit.position.x, 0, hit.position.z);
+            placed = true;
+            return true;
+          }
+        } catch (error) { console.warn('No se pudo estimar la superficie.', error); }
+        return false;
+      };
+      const tappedLabel = (touch) => {
+        const rect = canvas.getBoundingClientRect();
+        const tx = touch.clientX - rect.left;
+        const ty = touch.clientY - rect.top;
+        const projected = new THREE.Vector3();
+        let selected = null;
+        let bestDistance = Infinity;
+        labelEntries.forEach((entry) => {
+          entry.group.getWorldPosition(projected);
+          projected.project(camera);
+          const x = (projected.x * 0.5 + 0.5) * rect.width;
+          const y = (-projected.y * 0.5 + 0.5) * rect.height;
+          const distance = Math.hypot(tx - x, ty - y);
+          const radius = Math.max(70, (entry.group.children[0].scale.x * 35));
+          if (distance < radius && distance < bestDistance) { bestDistance = distance; selected = entry; }
+        });
+        return selected;
+      };
+      const toggleLabel = (entry) => {
+        const detail = entry.group.children.find((child) => child.userData.isLabelDetail);
+        const arrow = entry.arrow;
+        if (!detail) return;
+        detail.visible = !detail.visible;
+        const nextArrow = createCanvasSprite(detail.visible ? '▲' : '▼', annotations.find((item) => item.id === entry.group.userData.annotationId)?.color, 128, 128, 34);
+        nextArrow.scale.copy(arrow.scale);
+        nextArrow.position.copy(arrow.position);
+        nextArrow.userData.isLabelArrow = true;
+        entry.group.remove(arrow);
+        entry.group.add(nextArrow);
+        entry.arrow = nextArrow;
+      };
       canvas.addEventListener('touchstart', (event) => {
         event.preventDefault();
         moved = false;
         if (event.touches.length === 1) {
-          const raycaster = new THREE.Raycaster();
-          raycaster.setFromCamera(pointer(event.touches[0]), camera);
-          const hit = raycaster.intersectObjects(labelHeaders, false)[0];
-          if (hit) {
-            const detail = hit.object.parent.children.find((child) => child.userData.isLabelDetail);
-            if (detail) detail.visible = !detail.visible;
+          const label = tappedLabel(event.touches[0]);
+          if (label) {
+            toggleLabel(label);
+            gesture = { mode: 'tap' };
+          } else if (!placed) {
+            placeAtScreenPoint(event.touches[0]);
             gesture = { mode: 'tap' };
           } else gesture = { mode: 'move', x: event.touches[0].clientX, y: event.touches[0].clientY, rootX: root.position.x, rootZ: root.position.z };
         } else if (event.touches.length >= 2) {
