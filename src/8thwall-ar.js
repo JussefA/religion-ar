@@ -55,7 +55,7 @@ function createLabel(annotation) {
   group.position.fromArray(annotation.posicion || [0, 1.5, 0]);
   group.userData.annotationId = annotation.id;
   group.add(header);
-  return { group, title: header, annotation };
+  return { group };
 }
 
 function initScenePipelineModule({ modelUrl, annotations }) {
@@ -76,10 +76,8 @@ function initScenePipelineModule({ modelUrl, annotations }) {
 
       const root = new THREE.Group();
       scene.add(root);
-      const labelEntries = [];
       annotations.forEach((annotation) => {
         const label = createLabel(annotation);
-        labelEntries.push(label);
         root.add(label.group);
       });
       loader.load(modelUrl, (gltf) => {
@@ -104,15 +102,6 @@ function initScenePipelineModule({ modelUrl, annotations }) {
       let gesture = null;
       let moved = false;
       let placed = false;
-      const panel = document.getElementById('ar-annotation-panel');
-      const panelReference = document.getElementById('ar-panel-reference');
-      const panelText = document.getElementById('ar-panel-text');
-      const showAnnotationPanel = (annotation) => {
-        if (!panel || !panelReference || !panelText) return;
-        panelReference.textContent = annotation.referencia || annotation.contenido || 'Escritura';
-        panelText.textContent = annotation.texto || '';
-        panel.hidden = false;
-      };
       const pointer = (touch) => {
         const rect = canvas.getBoundingClientRect();
         return { x: ((touch.clientX - rect.left) / rect.width) * 2 - 1, y: -((touch.clientY - rect.top) / rect.height) * 2 + 1 };
@@ -135,43 +124,11 @@ function initScenePipelineModule({ modelUrl, annotations }) {
         } catch (error) { console.warn('No se pudo estimar la superficie.', error); }
         return false;
       };
-      const tappedTitle = (touch) => {
-        const rect = canvas.getBoundingClientRect();
-        const tx = touch.clientX - rect.left;
-        const ty = touch.clientY - rect.top;
-        const projected = new THREE.Vector3();
-        let selected = null;
-        let bestDistance = Infinity;
-        // El modelo puede haberse movido, rotado o escalado entre dos frames.
-        // Actualizamos las matrices antes de proyectar los títulos a la pantalla.
-        root.updateMatrixWorld(true);
-        camera.updateMatrixWorld(true);
-        labelEntries.forEach((entry) => {
-          entry.title.getWorldPosition(projected);
-          projected.project(camera);
-          const centerX = (projected.x * 0.5 + 0.5) * rect.width;
-          const centerY = (-projected.y * 0.5 + 0.5) * rect.height;
-          const rightEdge = new THREE.Vector3(entry.title.scale.x / 2, 0, 0).applyMatrix4(entry.title.matrixWorld).project(camera);
-          const topEdge = new THREE.Vector3(0, entry.title.scale.y / 2, 0).applyMatrix4(entry.title.matrixWorld).project(camera);
-          const halfWidth = Math.max(42, Math.abs((rightEdge.x * 0.5 + 0.5) * rect.width - centerX));
-          const halfHeight = Math.max(30, Math.abs((-topEdge.y * 0.5 + 0.5) * rect.height - centerY));
-          const normalizedDistance = ((tx - centerX) ** 2) / (halfWidth * halfWidth) + ((ty - centerY) ** 2) / (halfHeight * halfHeight);
-          if (normalizedDistance <= 1.35 && normalizedDistance < bestDistance) {
-            bestDistance = normalizedDistance;
-            selected = entry;
-          }
-        });
-        return selected;
-      };
       canvas.addEventListener('touchstart', (event) => {
         event.preventDefault();
         moved = false;
         if (event.touches.length === 1) {
-          const title = tappedTitle(event.touches[0]);
-          if (title) {
-            showAnnotationPanel(title.annotation);
-            gesture = { mode: 'tap' };
-          } else if (!placed) {
+          if (!placed) {
             placeAtScreenPoint(event.touches[0]);
             gesture = { mode: 'tap' };
           } else gesture = { mode: 'move', startX: event.touches[0].clientX, startY: event.touches[0].clientY, x: event.touches[0].clientX, y: event.touches[0].clientY, rootX: root.position.x, rootZ: root.position.z, active: false };
@@ -212,10 +169,17 @@ export async function start8thWallAR({ modelUrl, annotations, links = [] }) {
   const XR8 = await waitForEngine();
   running = true;
   document.body.classList.add('ar-active');
-  const resourceMarkup = links.length ? `<div id="ar-resources" class="ar-resources"><span>Recursos</span>${links.map((link) => `<a href="${String(link.url).replace(/"/g, '&quot;')}" target="_blank" rel="noreferrer">${String(link.titulo || 'Abrir recurso').replace(/</g, '&lt;')} ↗</a>`).join('')}</div>` : '';
+  const resourceMarkup = links.length ? `<div id="ar-resources" class="ar-resources"><span>Recursos</span>${links.map((link, index) => `<div class="ar-resource-row"><button class="ar-resource-number" type="button" data-resource-index="${index}">${index + 1}</button><a href="${String(link.url).replace(/"/g, '&quot;')}" target="_blank" rel="noreferrer">${String(link.titulo || 'Abrir recurso').replace(/</g, '&lt;')} ↗</a></div>`).join('')}</div>` : '';
   const panelMarkup = '<aside id="ar-annotation-panel" class="ar-annotation-panel" hidden><div class="ar-panel-heading"><strong id="ar-panel-reference"></strong><button id="ar-panel-close" type="button" aria-label="Cerrar escritura">×</button></div><p id="ar-panel-text"></p></aside>';
   document.body.insertAdjacentHTML('beforeend', `<canvas id="camerafeed"></canvas><button id="exit-ar" type="button">Salir de AR</button>${panelMarkup}${resourceMarkup}`);
   document.getElementById('ar-panel-close')?.addEventListener('click', () => { document.getElementById('ar-annotation-panel').hidden = true; });
+  document.querySelectorAll('[data-resource-index]').forEach((button) => button.addEventListener('click', () => {
+    const link = links[Number(button.dataset.resourceIndex)];
+    if (!link) return;
+    document.getElementById('ar-panel-reference').textContent = link.titulo || `Escritura ${Number(button.dataset.resourceIndex) + 1}`;
+    document.getElementById('ar-panel-text').textContent = link.texto || annotations[Number(button.dataset.resourceIndex)]?.texto || '';
+    document.getElementById('ar-annotation-panel').hidden = false;
+  }));
   const exitButton = document.getElementById('exit-ar');
   exitButton.addEventListener('click', () => {
     if (XR8.stop) XR8.stop();

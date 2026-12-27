@@ -324,7 +324,7 @@ function renderLesson() {
 }
 
 function renderEditorAnnotations() {
-  $('#editor-annotations').innerHTML = state.lesson.textos.map((item, index) => `<div class="editor-annotation" data-id="${item.id}"><div class="annotation-row"><label>Referencia<input data-field="referencia" data-id="${item.id}" value="${escapeAttribute(item.referencia)}" aria-label="Referencia ${index + 1}" /></label><button class="delete-button" data-delete="${item.id}" title="Eliminar texto">×</button></div><label>Texto de la escritura<textarea rows="3" data-field="texto" data-id="${item.id}" aria-label="Texto de la escritura ${index + 1}">${escapeHtml(item.texto)}</textarea></label><div class="position-grid"><label>X<input type="number" step="0.1" data-field="x" data-id="${item.id}" value="${item.posicion[0]}" /></label><label>Y<input type="number" step="0.1" data-field="y" data-id="${item.id}" value="${item.posicion[1]}" /></label><label>Z<input type="number" step="0.1" data-field="z" data-id="${item.id}" value="${item.posicion[2]}" /></label></div></div>`).join('');
+  $('#editor-annotations').innerHTML = state.lesson.textos.map((item, index) => `<div class="editor-annotation" data-id="${item.id}"><div class="annotation-row"><label>Referencia<input data-field="referencia" data-id="${item.id}" value="${escapeAttribute(item.referencia)}" aria-label="Referencia ${index + 1}" /></label><button class="delete-button" data-delete="${item.id}" title="Eliminar texto">×</button></div><div class="position-grid"><label>X<input type="number" step="0.1" data-field="x" data-id="${item.id}" value="${item.posicion[0]}" /></label><label>Y<input type="number" step="0.1" data-field="y" data-id="${item.id}" value="${item.posicion[1]}" /></label><label>Z<input type="number" step="0.1" data-field="z" data-id="${item.id}" value="${item.posicion[2]}" /></label></div></div>`).join('');
 }
 
 function syncEditorAnnotationInputs(annotation) {
@@ -339,7 +339,7 @@ function syncEditorAnnotationInputs(annotation) {
 function renderEditorLinks() {
   const container = $('#editor-links');
   if (!container) return;
-  container.innerHTML = (state.lesson.links || []).map((link, index) => `<div class="editor-link" data-link-index="${index}"><div class="annotation-row"><label>Nombre<input data-link-field="titulo" data-link-index="${index}" value="${escapeAttribute(link.titulo || '')}" /></label><button class="delete-button" data-delete-link="${index}" title="Eliminar enlace">×</button></div><label>URL<input type="url" data-link-field="url" data-link-index="${index}" value="${escapeAttribute(link.url || '')}" placeholder="https://..." /></label></div>`).join('');
+  container.innerHTML = (state.lesson.links || []).map((link, index) => `<div class="editor-link" data-link-index="${index}"><div class="annotation-row"><label>Nombre<input data-link-field="titulo" data-link-index="${index}" value="${escapeAttribute(link.titulo || '')}" /></label><button class="delete-button" data-delete-link="${index}" title="Eliminar enlace">×</button></div><label>Texto de la escritura<textarea rows="4" data-link-field="texto" data-link-index="${index}">${escapeHtml(link.texto || '')}</textarea></label><label>URL<input type="url" data-link-field="url" data-link-index="${index}" value="${escapeAttribute(link.url || '')}" placeholder="https://..." /></label></div>`).join('');
 }
 
 function renderResourceLinks() {
@@ -357,6 +357,10 @@ async function loadLesson() {
     if (!response.ok) throw new Error('lesson');
     state.lesson = await response.json();
     state.lesson.textos = normalizeAnnotations(state.lesson.textos);
+    state.lesson.links = (state.lesson.links || []).map((link, index) => ({
+      ...link,
+      texto: link.texto ?? state.lesson.textos[index]?.texto ?? '',
+    }));
     state.modelUrl = /^https?:\/\//.test(state.lesson.modelo) || state.lesson.modelo.startsWith('/')
       ? state.lesson.modelo
       : `content/${state.lesson.modelo}`;
@@ -385,7 +389,7 @@ $('#enter-ar').addEventListener('click', () => viewerStage.enterAR());
 $('#edit-title').addEventListener('input', (event) => { state.lesson.titulo = event.target.value; renderLesson(); });
 $('#edit-description').addEventListener('input', (event) => { state.lesson.descripcion = event.target.value; renderLesson(); });
 $('#add-annotation').addEventListener('click', () => {
-  state.lesson.textos.push({ id: crypto.randomUUID(), referencia: 'Nueva referencia:', texto: 'Escribe aquí el texto de la escritura.', contenido: 'Nueva referencia: Escribe aquí el texto de la escritura.', posicion: [0, 1.5, 0], color: '#2169D3', tamano: 0.16 });
+  state.lesson.textos.push({ id: crypto.randomUUID(), referencia: 'Nueva referencia:', texto: '', contenido: 'Nueva referencia:', posicion: [0, 1.5, 0], color: '#2169D3', tamano: 0.16 });
   renderLesson();
 });
 $('#editor-annotations').addEventListener('click', (event) => {
@@ -400,11 +404,10 @@ $('#editor-annotations').addEventListener('input', (event) => {
   if (!item) return;
   const field = event.target.dataset.field;
   if (field === 'referencia') item.referencia = event.target.value;
-  if (field === 'texto') item.texto = event.target.value;
   if (field === 'x') item.posicion[0] = Number(event.target.value);
   if (field === 'y') item.posicion[1] = Number(event.target.value);
   if (field === 'z') item.posicion[2] = Number(event.target.value);
-  item.contenido = `${item.referencia || ''}${item.texto ? ` ${item.texto}` : ''}`.trim();
+  item.contenido = item.referencia || '';
   viewerStage.setAnnotations(state.lesson.textos);
   editorStage.setAnnotations(state.lesson.textos);
 });
@@ -423,7 +426,7 @@ $('#editor-links').addEventListener('input', (event) => {
 });
 $('#add-link').addEventListener('click', () => {
   state.lesson.links = state.lesson.links || [];
-  state.lesson.links.push({ titulo: 'Nuevo recurso', url: 'https://' });
+  state.lesson.links.push({ titulo: 'Nuevo recurso', texto: '', url: 'https://' });
   renderLesson();
 });
 $('#model-file').addEventListener('change', (event) => {
