@@ -92,6 +92,8 @@ textarea { resize: vertical; line-height: 1.45; }
 .resource-label { color: var(--muted); font-size: 12px; font-weight: 750; }
 .resource-links, .ar-resources { display: flex; flex-wrap: wrap; gap: 8px; }
 .resource-link, .ar-resources a { padding: 7px 10px; border-radius: 5px; background: #e8f0fc; color: var(--blue); font-size: 12px; font-weight: 750; text-decoration: none; }
+.ar-resource-row { display: flex; align-items: stretch; gap: 5px; }
+.ar-resource-number { width: 32px; border: 0; border-radius: 5px; background: var(--blue); color: #fff; font-weight: 800; }
 .ar-resources { position: fixed; left: 50%; bottom: 18px; z-index: 2004; transform: translateX(-50%); align-items: center; justify-content: center; max-width: min(92vw, 620px); padding: 9px 11px; border-radius: 8px; background: rgba(255, 255, 255, .94); box-shadow: 0 6px 20px rgba(16, 42, 67, .22); }
 .ar-resources span { color: var(--ink); font-size: 12px; font-weight: 800; }
 .ar-annotation-panel { position: fixed; top: 0; right: 0; bottom: 0; z-index: 2005; width: min(86vw, 360px); padding: 24px 20px; overflow-y: auto; background: rgba(255, 255, 255, .97); box-shadow: -8px 0 24px rgba(16, 42, 67, .2); }
