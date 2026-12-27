@@ -52,13 +52,10 @@ function createLabel(annotation) {
   const header = createCanvasSprite(reference, annotation.color, headerWidth, 150, 25);
   header.scale.set(size * 3.0 * (headerWidth / 512), size * 0.9, 1);
   header.position.x = -size * 0.2;
-  const detail = createCanvasSprite(annotation.texto || '', annotation.color, 720, 260, 26);
-  detail.position.y = -size * 2.35;
-  detail.scale.set(size * 4.2, size * 1.55, 1);
   group.position.fromArray(annotation.posicion || [0, 1.5, 0]);
   group.userData.annotationId = annotation.id;
-  group.add(header, detail);
-  return { group };
+  group.add(header);
+  return { group, title: header, annotation };
 }
 
 function initScenePipelineModule({ modelUrl, annotations }) {
@@ -79,8 +76,10 @@ function initScenePipelineModule({ modelUrl, annotations }) {
 
       const root = new THREE.Group();
       scene.add(root);
+      const labelEntries = [];
       annotations.forEach((annotation) => {
         const label = createLabel(annotation);
+        labelEntries.push(label);
         root.add(label.group);
       });
       loader.load(modelUrl, (gltf) => {
@@ -105,6 +104,15 @@ function initScenePipelineModule({ modelUrl, annotations }) {
       let gesture = null;
       let moved = false;
       let placed = false;
+      const panel = document.getElementById('ar-annotation-panel');
+      const panelReference = document.getElementById('ar-panel-reference');
+      const panelText = document.getElementById('ar-panel-text');
+      const showAnnotationPanel = (annotation) => {
+        if (!panel || !panelReference || !panelText) return;
+        panelReference.textContent = annotation.referencia || annotation.contenido || 'Escritura';
+        panelText.textContent = annotation.texto || '';
+        panel.hidden = false;
+      };
       const pointer = (touch) => {
         const rect = canvas.getBoundingClientRect();
         return { x: ((touch.clientX - rect.left) / rect.width) * 2 - 1, y: -((touch.clientY - rect.top) / rect.height) * 2 + 1 };
@@ -127,11 +135,35 @@ function initScenePipelineModule({ modelUrl, annotations }) {
         } catch (error) { console.warn('No se pudo estimar la superficie.', error); }
         return false;
       };
+      const tappedTitle = (touch) => {
+        const rect = canvas.getBoundingClientRect();
+        const tx = touch.clientX - rect.left;
+        const ty = touch.clientY - rect.top;
+        const projected = new THREE.Vector3();
+        let selected = null;
+        let bestDistance = Infinity;
+        labelEntries.forEach((entry) => {
+          entry.title.getWorldPosition(projected);
+          projected.project(camera);
+          const x = (projected.x * 0.5 + 0.5) * rect.width;
+          const y = (-projected.y * 0.5 + 0.5) * rect.height;
+          const currentDistance = Math.hypot(tx - x, ty - y);
+          if (currentDistance < 105 && currentDistance < bestDistance) {
+            bestDistance = currentDistance;
+            selected = entry;
+          }
+        });
+        return selected;
+      };
       canvas.addEventListener('touchstart', (event) => {
         event.preventDefault();
         moved = false;
         if (event.touches.length === 1) {
-          if (!placed) {
+          const title = tappedTitle(event.touches[0]);
+          if (title) {
+            showAnnotationPanel(title.annotation);
+            gesture = { mode: 'tap' };
+          } else if (!placed) {
             placeAtScreenPoint(event.touches[0]);
             gesture = { mode: 'tap' };
           } else gesture = { mode: 'move', startX: event.touches[0].clientX, startY: event.touches[0].clientY, x: event.touches[0].clientX, y: event.touches[0].clientY, rootX: root.position.x, rootZ: root.position.z, active: false };
@@ -173,11 +205,14 @@ export async function start8thWallAR({ modelUrl, annotations, links = [] }) {
   running = true;
   document.body.classList.add('ar-active');
   const resourceMarkup = links.length ? `<div id="ar-resources" class="ar-resources"><span>Recursos</span>${links.map((link) => `<a href="${String(link.url).replace(/"/g, '&quot;')}" target="_blank" rel="noreferrer">${String(link.titulo || 'Abrir recurso').replace(/</g, '&lt;')} ↗</a>`).join('')}</div>` : '';
-  document.body.insertAdjacentHTML('beforeend', `<canvas id="camerafeed"></canvas><button id="exit-ar" type="button">Salir de AR</button>${resourceMarkup}`);
+  const panelMarkup = '<aside id="ar-annotation-panel" class="ar-annotation-panel" hidden><div class="ar-panel-heading"><strong id="ar-panel-reference"></strong><button id="ar-panel-close" type="button" aria-label="Cerrar escritura">×</button></div><p id="ar-panel-text"></p></aside>';
+  document.body.insertAdjacentHTML('beforeend', `<canvas id="camerafeed"></canvas><button id="exit-ar" type="button">Salir de AR</button>${panelMarkup}${resourceMarkup}`);
+  document.getElementById('ar-panel-close')?.addEventListener('click', () => { document.getElementById('ar-annotation-panel').hidden = true; });
   const exitButton = document.getElementById('exit-ar');
   exitButton.addEventListener('click', () => {
     if (XR8.stop) XR8.stop();
     document.getElementById('camerafeed')?.remove();
+    document.getElementById('ar-annotation-panel')?.remove();
     document.getElementById('ar-resources')?.remove();
     exitButton.remove();
     document.body.classList.remove('ar-active');

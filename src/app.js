@@ -151,7 +151,7 @@ function setupStage(element, { editor = false } = {}) {
     const overlay = document.createElement('button');
     overlay.type = 'button';
     overlay.className = 'annotation-overlay';
-    overlay.textContent = [annotation.referencia, annotation.texto].filter(Boolean).join(' ');
+    overlay.textContent = annotation.referencia || annotation.contenido;
     overlay.dataset.annotationId = annotation.id;
     overlay.style.backgroundColor = `${annotation.color || '#2169D3'}E8`;
     overlay.style.display = 'block';
