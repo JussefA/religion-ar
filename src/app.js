@@ -173,7 +173,8 @@ function setupStage(element, { editor = false } = {}) {
 
   function updateOverlayPositions() {
     const rect = element.getBoundingClientRect();
-    if (rect.width < 1 || rect.height < 1) {
+    const owningView = element.closest('.view');
+    if (!owningView?.classList.contains('is-visible') || rect.width < 1 || rect.height < 1) {
       overlayLayer.style.display = 'none';
       return;
     }
@@ -287,7 +288,7 @@ function setupStage(element, { editor = false } = {}) {
   resize();
   loadModel(state.modelUrl);
   function animate() { requestAnimationFrame(animate); controls.update(); updateOverlayPositions(); renderer.render(scene, camera); }
-  if (editor) animate();
+  animate();
   return {
     loadModel,
     setAnnotations,

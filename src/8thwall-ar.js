@@ -35,9 +35,10 @@ function createCanvasSprite(text, color, width = 512, height = 128, fontSize = 3
     if (context.measureText(next).width > maxWidth && line) { lines.push(line); line = word; } else line = next;
   });
   if (line) lines.push(line);
+  const visibleLines = lines.slice(0, 6);
   const lineHeight = fontSize * 1.25;
-  const startY = height / 2 - ((lines.length - 1) * lineHeight) / 2;
-  lines.slice(0, 6).forEach((entry, index) => context.fillText(entry, width / 2, startY + index * lineHeight, maxWidth));
+  const startY = height / 2 - ((visibleLines.length - 1) * lineHeight) / 2;
+  visibleLines.forEach((entry, index) => context.fillText(entry, width / 2, startY + index * lineHeight, maxWidth));
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   return new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false }));
