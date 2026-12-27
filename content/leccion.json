@@ -14,7 +14,7 @@
       ],
       "color": "#F0B429",
       "tamano": 0.18,
-      "contenido": "Los pastores El primer anuncio fue para los pastores de las colinas junto a Belén. Un ángel y un coro celestial proclamaron “nuevas de gran gozo, que serán para todo el pueblo: […] un Salvador, que es Cristo el Señor” . Los pastores probablemente fueron escogidos para recibir esas buenas nuevas porque eran mansos y humildes. Por lo tanto, eran especialmente receptivos al mensaje de los cielos, lo cual demostraron al visitar al recién nacido."
+      "contenido": "Los pastores El primer anuncio fue para los pastores de las colinas junto a Belén. Un ángel y un coro celestial proclamaron “nuevas de gran gozo, que serán para todo el pueblo: […] un Salvador, que es Cristo el Señor” . Los pastores probablemente fueron escogidos para recibir esas buenas nuevas porque eran mansos y humildes. Por lo tanto, eran especialmente receptivos al mensaje de los cielos, lo cual demostraron al visitar al recién nacido. "
     },
     {
       "id": "dos",
@@ -49,12 +49,12 @@
       "url": "https://www.churchofjesuschrist.org/study/broadcasts/christmas-devotional/2022/12/14oaks?lang=spa"
     },
     {
-      "titulo": "Mateo 1",
-      "url": "https://www.churchofjesuschrist.org/study/scriptures/nt/matt/1?lang=spa"
-    },
-    {
       "titulo": "Venid a recibir al Rey",
       "url": "https://www.churchofjesuschrist.org/study/broadcasts/christmas-devotional/2022/12/11cordon?lang=spa"
+    },
+    {
+      "titulo": "Mateo 1",
+      "url": "https://www.churchofjesuschrist.org/study/scriptures/nt/matt/1?lang=spa"
     }
   ]
 }
