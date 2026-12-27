@@ -142,14 +142,22 @@ function initScenePipelineModule({ modelUrl, annotations }) {
         const projected = new THREE.Vector3();
         let selected = null;
         let bestDistance = Infinity;
+        // El modelo puede haberse movido, rotado o escalado entre dos frames.
+        // Actualizamos las matrices antes de proyectar los títulos a la pantalla.
+        root.updateMatrixWorld(true);
+        camera.updateMatrixWorld(true);
         labelEntries.forEach((entry) => {
           entry.title.getWorldPosition(projected);
           projected.project(camera);
-          const x = (projected.x * 0.5 + 0.5) * rect.width;
-          const y = (-projected.y * 0.5 + 0.5) * rect.height;
-          const currentDistance = Math.hypot(tx - x, ty - y);
-          if (currentDistance < 105 && currentDistance < bestDistance) {
-            bestDistance = currentDistance;
+          const centerX = (projected.x * 0.5 + 0.5) * rect.width;
+          const centerY = (-projected.y * 0.5 + 0.5) * rect.height;
+          const rightEdge = new THREE.Vector3(entry.title.scale.x / 2, 0, 0).applyMatrix4(entry.title.matrixWorld).project(camera);
+          const topEdge = new THREE.Vector3(0, entry.title.scale.y / 2, 0).applyMatrix4(entry.title.matrixWorld).project(camera);
+          const halfWidth = Math.max(42, Math.abs((rightEdge.x * 0.5 + 0.5) * rect.width - centerX));
+          const halfHeight = Math.max(30, Math.abs((-topEdge.y * 0.5 + 0.5) * rect.height - centerY));
+          const normalizedDistance = ((tx - centerX) ** 2) / (halfWidth * halfWidth) + ((ty - centerY) ** 2) / (halfHeight * halfHeight);
+          if (normalizedDistance <= 1.35 && normalizedDistance < bestDistance) {
+            bestDistance = normalizedDistance;
             selected = entry;
           }
         });
