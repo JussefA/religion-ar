@@ -51,13 +51,15 @@ function createLabel(annotation) {
   const header = createCanvasSprite(reference, annotation.color, headerWidth, 150, 25);
   header.scale.set(size * 3.0 * (headerWidth / 512), size * 0.9, 1);
   header.userData.isLabelHeader = true;
+  header.userData.annotationId = annotation.id;
   header.position.x = -size * 0.2;
   const arrow = createCanvasSprite('▼', annotation.color, 128, 128, 34);
   arrow.scale.set(size * 0.62, size * 0.62, 1);
   arrow.position.x = size * 1.55;
   arrow.userData.isLabelArrow = true;
+  arrow.userData.annotationId = annotation.id;
   const detail = createCanvasSprite(annotation.texto || '', annotation.color, 720, 260, 26);
-  detail.position.y = -size * 1.85;
+  detail.position.y = -size * 2.35;
   detail.scale.set(size * 4.2, size * 1.55, 1);
   detail.visible = false;
   detail.userData.isLabelDetail = true;
@@ -148,7 +150,7 @@ function initScenePipelineModule({ modelUrl, annotations }) {
           const x = (projected.x * 0.5 + 0.5) * rect.width;
           const y = (-projected.y * 0.5 + 0.5) * rect.height;
           const distance = Math.hypot(tx - x, ty - y);
-          const radius = Math.max(60, sprite.scale.x * 32);
+          const radius = sprite.userData.isLabelArrow ? 52 : 105;
           if (distance < radius && distance < bestDistance) { bestDistance = distance; selected = entry; }
         }));
         return selected;
@@ -162,6 +164,7 @@ function initScenePipelineModule({ modelUrl, annotations }) {
         nextArrow.scale.copy(arrow.scale);
         nextArrow.position.copy(arrow.position);
         nextArrow.userData.isLabelArrow = true;
+        nextArrow.userData.annotationId = entry.group.userData.annotationId;
         entry.group.remove(arrow);
         entry.group.add(nextArrow);
         entry.interactive = entry.interactive.map((item) => item === arrow ? nextArrow : item);
