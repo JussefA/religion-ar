@@ -46,8 +46,10 @@ function createCanvasSprite(text, color, width = 512, height = 128, fontSize = 3
 function createLabel(annotation) {
   const group = new THREE.Group();
   const size = annotation.tamano || 0.16;
-  const header = createCanvasSprite(annotation.referencia || annotation.contenido || 'Escritura', annotation.color, 512, 128, 28);
-  header.scale.set(size * 3.0, size * 0.8, 1);
+  const reference = annotation.referencia || annotation.contenido || 'Escritura';
+  const headerWidth = Math.min(960, Math.max(512, reference.length * 18 + 100));
+  const header = createCanvasSprite(reference, annotation.color, headerWidth, 150, 25);
+  header.scale.set(size * 3.0 * (headerWidth / 512), size * 0.9, 1);
   header.userData.isLabelHeader = true;
   header.position.x = -size * 0.2;
   const arrow = createCanvasSprite('▼', annotation.color, 128, 128, 34);
@@ -140,15 +142,15 @@ function initScenePipelineModule({ modelUrl, annotations }) {
         const projected = new THREE.Vector3();
         let selected = null;
         let bestDistance = Infinity;
-        labelEntries.forEach((entry) => {
-          entry.group.getWorldPosition(projected);
+        labelEntries.forEach((entry) => entry.interactive.forEach((sprite) => {
+          sprite.getWorldPosition(projected);
           projected.project(camera);
           const x = (projected.x * 0.5 + 0.5) * rect.width;
           const y = (-projected.y * 0.5 + 0.5) * rect.height;
           const distance = Math.hypot(tx - x, ty - y);
-          const radius = Math.max(70, (entry.group.children[0].scale.x * 35));
+          const radius = Math.max(60, sprite.scale.x * 32);
           if (distance < radius && distance < bestDistance) { bestDistance = distance; selected = entry; }
-        });
+        }));
         return selected;
       };
       const toggleLabel = (entry) => {
@@ -162,6 +164,7 @@ function initScenePipelineModule({ modelUrl, annotations }) {
         nextArrow.userData.isLabelArrow = true;
         entry.group.remove(arrow);
         entry.group.add(nextArrow);
+        entry.interactive = entry.interactive.map((item) => item === arrow ? nextArrow : item);
         entry.arrow = nextArrow;
       };
       canvas.addEventListener('touchstart', (event) => {
@@ -175,7 +178,7 @@ function initScenePipelineModule({ modelUrl, annotations }) {
           } else if (!placed) {
             placeAtScreenPoint(event.touches[0]);
             gesture = { mode: 'tap' };
-          } else gesture = { mode: 'move', x: event.touches[0].clientX, y: event.touches[0].clientY, rootX: root.position.x, rootZ: root.position.z };
+          } else gesture = { mode: 'move', startX: event.touches[0].clientX, startY: event.touches[0].clientY, x: event.touches[0].clientX, y: event.touches[0].clientY, rootX: root.position.x, rootZ: root.position.z, active: false };
         } else if (event.touches.length >= 2) {
           gesture = { mode: 'two', distance: distance(event.touches), angle: angle(event.touches), scale: root.scale.x, rotation: root.rotation.y };
         }
@@ -183,18 +186,25 @@ function initScenePipelineModule({ modelUrl, annotations }) {
       canvas.addEventListener('touchmove', (event) => {
         event.preventDefault();
         if (!gesture || gesture.mode === 'tap') return;
-        moved = true;
         if (gesture.mode === 'move' && event.touches.length === 1) {
+          const totalMovement = Math.hypot(event.touches[0].clientX - gesture.startX, event.touches[0].clientY - gesture.startY);
+          if (!gesture.active && totalMovement < 10) return;
+          gesture.active = true;
+          moved = true;
           root.position.x = gesture.rootX + (event.touches[0].clientX - gesture.x) * 0.004;
           root.position.z = gesture.rootZ + (event.touches[0].clientY - gesture.y) * 0.004;
+          gesture.rootX = root.position.x;
+          gesture.rootZ = root.position.z;
+          gesture.x = event.touches[0].clientX;
+          gesture.y = event.touches[0].clientY;
         } else if (gesture.mode === 'two' && event.touches.length >= 2) {
+          moved = true;
           root.scale.setScalar(THREE.MathUtils.clamp(gesture.scale * distance(event.touches) / gesture.distance, 0.45, 2.8));
           root.rotation.y = gesture.rotation + angle(event.touches) - gesture.angle;
         }
       }, { passive: false });
       canvas.addEventListener('touchend', (event) => {
         event.preventDefault();
-        if (gesture?.mode === 'move' && !moved) window.XR8.XrController.recenter();
         gesture = null;
       }, { passive: false });
     },
