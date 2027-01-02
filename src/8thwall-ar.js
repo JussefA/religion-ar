@@ -1,7 +1,3 @@
-import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-
-window.THREE = THREE;
 let running = false;
 
 function waitForEngine() {
@@ -12,185 +8,139 @@ function waitForEngine() {
   });
 }
 
-function createCanvasSprite(text, color, width = 512, height = 128, fontSize = 32) {
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const context = canvas.getContext('2d');
-  context.fillStyle = `${color || '#2169D3'}E8`;
-  context.beginPath();
-  context.roundRect?.(10, 10, width - 20, height - 20, 20);
-  if (!context.roundRect) context.fillRect(10, 10, width - 20, height - 20);
-  context.fill();
-  context.fillStyle = '#ffffff';
-  context.font = `700 ${fontSize}px Arial`;
-  context.textAlign = 'center';
-  context.textBaseline = 'middle';
-  const words = String(text || '').split(/\s+/);
-  const lines = [];
-  let line = '';
-  const maxWidth = width - 48;
-  words.forEach((word) => {
-    const next = line ? `${line} ${word}` : word;
-    if (context.measureText(next).width > maxWidth && line) { lines.push(line); line = word; } else line = next;
+function waitForAFrame() {
+  if (window.AFRAME) return Promise.resolve(window.AFRAME);
+  return new Promise((resolve, reject) => {
+    const timeout = window.setTimeout(() => reject(new Error('A-Frame no cargo a tiempo.')), 15000);
+    const check = () => {
+      if (window.AFRAME) { window.clearTimeout(timeout); resolve(window.AFRAME); }
+    };
+    window.addEventListener('load', check, { once: true });
+    window.setTimeout(check, 0);
   });
-  if (line) lines.push(line);
-  const visibleLines = lines.slice(0, 6);
-  const lineHeight = fontSize * 1.25;
-  const startY = height / 2 - ((visibleLines.length - 1) * lineHeight) / 2;
-  visibleLines.forEach((entry, index) => context.fillText(entry, width / 2, startY + index * lineHeight, maxWidth));
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false }));
 }
 
-function createLabel(annotation) {
-  const group = new THREE.Group();
-  const size = annotation.tamano || 0.16;
+function escapeAttribute(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+}
+
+function registerReligionComponents(AFRAME) {
+  if (!AFRAME.components['religion-model-normalizer']) {
+    AFRAME.registerComponent('religion-model-normalizer', {
+      init() {
+        this.el.addEventListener('model-loaded', () => {
+          const THREE = window.THREE || AFRAME.THREE;
+          const mesh = this.el.getObject3D('mesh');
+          if (!mesh || !THREE) return;
+          const box = new THREE.Box3().setFromObject(mesh);
+          const size = box.getSize(new THREE.Vector3());
+          const center = box.getCenter(new THREE.Vector3());
+          const scale = 2.1 / Math.max(size.x, size.y, size.z);
+          mesh.scale.setScalar(scale);
+          mesh.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+        });
+      },
+    });
+  }
+}
+
+function markerMarkup(annotation) {
   const reference = annotation.referencia || annotation.contenido || 'Escritura';
-  const headerWidth = Math.min(960, Math.max(512, reference.length * 18 + 100));
-  const header = createCanvasSprite(reference, annotation.color, headerWidth, 150, 25);
-  header.scale.set(size * 3.0 * (headerWidth / 512), size * 0.9, 1);
-  header.position.x = -size * 0.2;
-  group.position.fromArray(annotation.posicion || [0, 1.5, 0]);
-  group.userData.annotationId = annotation.id;
-  group.add(header);
-  return { group };
+  const width = Math.min(3.2, Math.max(1.1, reference.length * 0.045));
+  const color = escapeAttribute(annotation.color || '#2169D3');
+  const position = (annotation.posicion || [0, 1.5, 0]).join(' ');
+  return `<a-entity class="ar-marker" position="${escapeAttribute(position)}" look-at="#ar-camera"><a-plane width="${width.toFixed(2)}" height="0.34" material="color: ${color}; transparent: true; opacity: 0.9; side: double"></a-plane><a-text value="${escapeAttribute(reference)}" align="center" color="#FFFFFF" width="${Math.max(2, width * 1.8).toFixed(2)}" wrap-count="28" position="0 0 0.02"></a-text></a-entity>`;
 }
 
-function initScenePipelineModule({ modelUrl, annotations }) {
-  const loader = new GLTFLoader();
-  return {
-    name: 'religion-ar-scene',
-    onStart: ({ canvas }) => {
-      const { scene, camera, renderer } = window.XR8.Threejs.xrScene();
-      const isAndroid = /Android/i.test(navigator.userAgent);
-      renderer.outputColorSpace = THREE.SRGBColorSpace;
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isAndroid ? 1.25 : 1.75));
-      renderer.shadowMap.enabled = !isAndroid;
-      scene.add(new THREE.HemisphereLight(0xffffff, 0x7890a4, 2.2));
-      const key = new THREE.DirectionalLight(0xffffff, 2.4);
-      key.position.set(3, 5, 4);
-      key.castShadow = !isAndroid;
-      scene.add(key);
+function createScene({ modelUrl, annotations }) {
+  const scene = document.createElement('a-scene');
+  scene.id = 'religion-ar-scene';
+  scene.setAttribute('xrconfig', 'cameraDirection: back;');
+  scene.setAttribute('xrweb', 'scale: absolute;');
+  scene.setAttribute('renderer', 'colorManagement: true; antialias: true; alpha: true;');
+  scene.setAttribute('embedded', '');
+  scene.innerHTML = `<a-assets timeout="15000"><a-asset-item id="religion-model-asset" src="${escapeAttribute(modelUrl)}"></a-asset-item></a-assets><a-entity id="ar-root" position="0 0 0"><a-entity id="ar-model" gltf-model="#religion-model-asset" religion-model-normalizer></a-entity>${annotations.map(markerMarkup).join('')}</a-entity><a-entity light="type: ambient; color: #ffffff; intensity: 1.5"></a-entity><a-entity light="type: directional; color: #ffffff; intensity: 1.8" position="3 5 4"></a-entity><a-camera id="ar-camera" position="0 2 2" camera="active: true" look-controls-enabled="false"></a-camera>`;
+  document.body.appendChild(scene);
+  return scene;
+}
 
-      const root = new THREE.Group();
-      scene.add(root);
-      annotations.forEach((annotation) => {
-        const label = createLabel(annotation);
-        root.add(label.group);
-      });
-      loader.load(modelUrl, (gltf) => {
-        const model = gltf.scene;
-        const box = new THREE.Box3().setFromObject(model);
-        const size = box.getSize(new THREE.Vector3());
-        const center = box.getCenter(new THREE.Vector3());
-        const scale = 2.1 / Math.max(size.x, size.y, size.z);
-        model.scale.setScalar(scale);
-        model.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
-        model.traverse((node) => { if (node.isMesh) { node.castShadow = !isAndroid; node.receiveShadow = !isAndroid; } });
-        root.add(model);
-      });
-      if (!isAndroid) {
-        const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.28 }));
-        ground.receiveShadow = true;
-        scene.add(ground);
+function setupGestures(scene) {
+  const canvas = scene.canvas;
+  const root = document.getElementById('ar-root');
+  if (!canvas || !root) return;
+  const rootObject = root.object3D;
+  let gesture = null;
+  let placed = false;
+  const distance = (touches) => Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
+  const angle = (touches) => Math.atan2(touches[1].clientY - touches[0].clientY, touches[1].clientX - touches[0].clientX);
+  const placeAt = (touch) => {
+    const rect = canvas.getBoundingClientRect();
+    const x = Math.max(0, Math.min(1, (touch.clientX - rect.left) / rect.width));
+    const y = Math.max(0, Math.min(1, (touch.clientY - rect.top) / rect.height));
+    try {
+      const hits = window.XR8.XrController.hitTest(x, y, ['FEATURE_POINT', 'ESTIMATED_SURFACE', 'DETECTED_SURFACE']);
+      const hit = hits?.[0];
+      if (hit?.position) {
+        rootObject.position.set(hit.position.x, 0, hit.position.z);
+        placed = true;
       }
-      camera.position.set(0, 2, 2);
-      window.XR8.XrController.updateCameraProjectionMatrix({ origin: camera.position, facing: camera.quaternion });
-
-      let gesture = null;
-      let moved = false;
-      let placed = false;
-      const pointer = (touch) => {
-        const rect = canvas.getBoundingClientRect();
-        return { x: ((touch.clientX - rect.left) / rect.width) * 2 - 1, y: -((touch.clientY - rect.top) / rect.height) * 2 + 1 };
-      };
-      const distance = (touches) => Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
-      const angle = (touches) => Math.atan2(touches[1].clientY - touches[0].clientY, touches[1].clientX - touches[0].clientX);
-      const placeAtScreenPoint = (touch) => {
-        const rect = canvas.getBoundingClientRect();
-        const x = THREE.MathUtils.clamp((touch.clientX - rect.left) / rect.width, 0, 1);
-        const y = THREE.MathUtils.clamp((touch.clientY - rect.top) / rect.height, 0, 1);
-        try {
-          const hits = window.XR8.XrController.hitTest(x, y, ['FEATURE_POINT', 'ESTIMATED_SURFACE', 'DETECTED_SURFACE']);
-          const hit = hits?.[0];
-          if (hit?.position) {
-            // El modelo se normaliza con la base en Y=0; usamos el punto detectado solo para X/Z.
-            root.position.set(hit.position.x, 0, hit.position.z);
-            placed = true;
-            return true;
-          }
-        } catch (error) { console.warn('No se pudo estimar la superficie.', error); }
-        return false;
-      };
-      canvas.addEventListener('touchstart', (event) => {
-        event.preventDefault();
-        moved = false;
-        if (event.touches.length === 1) {
-          if (!placed) {
-            placeAtScreenPoint(event.touches[0]);
-            gesture = { mode: 'tap' };
-          } else gesture = { mode: 'move', startX: event.touches[0].clientX, startY: event.touches[0].clientY, x: event.touches[0].clientX, y: event.touches[0].clientY, rootX: root.position.x, rootZ: root.position.z, active: false };
-        } else if (event.touches.length >= 2) {
-          gesture = { mode: 'two', distance: distance(event.touches), angle: angle(event.touches), scale: root.scale.x, rotation: root.rotation.y };
-        }
-      }, { passive: false });
-      canvas.addEventListener('touchmove', (event) => {
-        event.preventDefault();
-        if (!gesture || gesture.mode === 'tap') return;
-        if (gesture.mode === 'move' && event.touches.length === 1) {
-          const totalMovement = Math.hypot(event.touches[0].clientX - gesture.startX, event.touches[0].clientY - gesture.startY);
-          if (!gesture.active && totalMovement < 10) return;
-          gesture.active = true;
-          moved = true;
-          root.position.x = gesture.rootX + (event.touches[0].clientX - gesture.x) * 0.004;
-          root.position.z = gesture.rootZ + (event.touches[0].clientY - gesture.y) * 0.004;
-          gesture.rootX = root.position.x;
-          gesture.rootZ = root.position.z;
-          gesture.x = event.touches[0].clientX;
-          gesture.y = event.touches[0].clientY;
-        } else if (gesture.mode === 'two' && event.touches.length >= 2) {
-          moved = true;
-          root.scale.setScalar(THREE.MathUtils.clamp(gesture.scale * distance(event.touches) / gesture.distance, 0.45, 2.8));
-          root.rotation.y = gesture.rotation + angle(event.touches) - gesture.angle;
-        }
-      }, { passive: false });
-      canvas.addEventListener('touchend', (event) => {
-        event.preventDefault();
-        gesture = null;
-      }, { passive: false });
-    },
+    } catch (error) { console.warn('No se pudo colocar el modelo sobre la superficie.', error); }
   };
+  canvas.addEventListener('touchstart', (event) => {
+    event.preventDefault();
+    if (event.touches.length === 1) {
+      if (!placed) { placeAt(event.touches[0]); gesture = { mode: 'tap' }; return; }
+      gesture = { mode: 'move', startX: event.touches[0].clientX, startY: event.touches[0].clientY, x: event.touches[0].clientX, y: event.touches[0].clientY, active: false, rootX: rootObject.position.x, rootZ: rootObject.position.z };
+    } else if (event.touches.length >= 2) {
+      gesture = { mode: 'two', distance: distance(event.touches), angle: angle(event.touches), scale: rootObject.scale.x, rotation: rootObject.rotation.y };
+    }
+  }, { passive: false });
+  canvas.addEventListener('touchmove', (event) => {
+    event.preventDefault();
+    if (!gesture || gesture.mode === 'tap') return;
+    if (gesture.mode === 'move' && event.touches.length === 1) {
+      const dx = event.touches[0].clientX - gesture.startX;
+      const dy = event.touches[0].clientY - gesture.startY;
+      if (!gesture.active && Math.hypot(dx, dy) < 10) return;
+      gesture.active = true;
+      rootObject.position.x = gesture.rootX + dx * 0.004;
+      rootObject.position.z = gesture.rootZ + dy * 0.004;
+    } else if (gesture.mode === 'two' && event.touches.length >= 2) {
+      rootObject.scale.setScalar(Math.max(0.45, Math.min(2.8, gesture.scale * distance(event.touches) / gesture.distance)));
+      rootObject.rotation.y = gesture.rotation + angle(event.touches) - gesture.angle;
+    }
+  }, { passive: false });
+  canvas.addEventListener('touchend', () => { gesture = null; }, { passive: false });
 }
 
 export async function start8thWallAR({ modelUrl, annotations, links = [] }) {
   if (running) return;
-  const XR8 = await waitForEngine();
+  const [XR8, AFRAME] = await Promise.all([waitForEngine(), waitForAFrame()]);
+  registerReligionComponents(AFRAME);
   running = true;
   document.body.classList.add('ar-active');
-  const resourceMarkup = links.length ? `<div id="ar-resources" class="ar-resources"><span>Recursos</span>${links.map((link, index) => `<div class="ar-resource-row"><button class="ar-resource-number" type="button" data-resource-index="${index}">${index + 1}</button><a href="${String(link.url).replace(/"/g, '&quot;')}" target="_blank" rel="noreferrer">${String(link.titulo || 'Abrir recurso').replace(/</g, '&lt;')} ↗</a></div>`).join('')}</div>` : '';
+  const resourceMarkup = links.length ? `<div id="ar-resources" class="ar-resources"><span>Recursos</span>${links.map((link, index) => `<div class="ar-resource-row"><button class="ar-resource-number" type="button" data-resource-index="${index}">${index + 1}</button><a href="${escapeAttribute(link.url)}" target="_blank" rel="noreferrer">${String(link.titulo || 'Abrir recurso').replace(/</g, '&lt;')} ↗</a></div>`).join('')}</div>` : '';
   const panelMarkup = '<aside id="ar-annotation-panel" class="ar-annotation-panel" hidden><div class="ar-panel-heading"><strong id="ar-panel-reference"></strong><button id="ar-panel-close" type="button" aria-label="Cerrar escritura">×</button></div><p id="ar-panel-text"></p></aside>';
-  document.body.insertAdjacentHTML('beforeend', `<canvas id="camerafeed"></canvas><button id="exit-ar" type="button">Salir de AR</button>${panelMarkup}${resourceMarkup}`);
+  document.body.insertAdjacentHTML('beforeend', `<button id="exit-ar" type="button">Salir de AR</button>${panelMarkup}${resourceMarkup}`);
+  const scene = createScene({ modelUrl, annotations });
+  scene.addEventListener('renderstart', () => setupGestures(scene), { once: true });
   document.getElementById('ar-panel-close')?.addEventListener('click', () => { document.getElementById('ar-annotation-panel').hidden = true; });
   document.querySelectorAll('[data-resource-index]').forEach((button) => button.addEventListener('click', () => {
-    const link = links[Number(button.dataset.resourceIndex)];
+    const index = Number(button.dataset.resourceIndex);
+    const link = links[index];
     if (!link) return;
-    document.getElementById('ar-panel-reference').textContent = link.titulo || `Escritura ${Number(button.dataset.resourceIndex) + 1}`;
-    document.getElementById('ar-panel-text').textContent = link.texto || annotations[Number(button.dataset.resourceIndex)]?.texto || '';
+    document.getElementById('ar-panel-reference').textContent = link.titulo || `Escritura ${index + 1}`;
+    document.getElementById('ar-panel-text').textContent = link.texto || annotations[index]?.texto || '';
     document.getElementById('ar-annotation-panel').hidden = false;
   }));
   const exitButton = document.getElementById('exit-ar');
   exitButton.addEventListener('click', () => {
     if (XR8.stop) XR8.stop();
-    document.getElementById('camerafeed')?.remove();
+    scene.remove();
     document.getElementById('ar-annotation-panel')?.remove();
     document.getElementById('ar-resources')?.remove();
     exitButton.remove();
     document.body.classList.remove('ar-active');
     running = false;
   }, { once: true });
-  const modules = [XR8.GlTextureRenderer.pipelineModule(), XR8.Threejs.pipelineModule(), XR8.XrController.pipelineModule(), window.LandingPage?.pipelineModule?.(), window.XRExtras?.FullWindowCanvas?.pipelineModule?.(), window.XRExtras?.Loading?.pipelineModule?.(), window.XRExtras?.RuntimeError?.pipelineModule?.(), initScenePipelineModule({ modelUrl, annotations })].filter(Boolean);
-  XR8.addCameraPipelineModules(modules);
-  XR8.run({ canvas: document.getElementById('camerafeed'), allowedDevices: XR8.XrConfig.device().ANY });
 }
