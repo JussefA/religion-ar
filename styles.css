@@ -86,7 +86,7 @@ textarea { resize: vertical; line-height: 1.45; }
 .editor-link { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 6px; }
 .toast { position: fixed; right: 24px; bottom: 24px; z-index: 10; transform: translateY(18px); padding: 12px 15px; border-radius: 6px; background: var(--ink); color: white; font-size: 13px; opacity: 0; pointer-events: none; transition: .2s ease; }
 .toast.is-visible { transform: translateY(0); opacity: 1; }
-#camerafeed { position: fixed; inset: 0; z-index: 2000; width: 100vw; height: 100vh; background: #000; touch-action: none; }
+#religion-ar-scene { position: fixed; inset: 0; z-index: 2000; width: 100vw; height: 100vh; touch-action: none; }
 #exit-ar { position: fixed; top: 18px; right: 18px; z-index: 2003; min-height: 40px; padding: 0 14px; border: 0; border-radius: 6px; background: rgba(16, 42, 67, .88); color: #fff; font-weight: 750; }
 .resource-dock { display: flex; align-items: center; gap: 12px; margin: 22px auto 0; max-width: 780px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
 .resource-label { color: var(--muted); font-size: 12px; font-weight: 750; }
@@ -101,7 +101,7 @@ textarea { resize: vertical; line-height: 1.45; }
 .ar-panel-heading button { border: 0; background: transparent; color: var(--ink); font-size: 28px; line-height: 1; }
 .ar-panel-heading strong { max-width: 270px; }
 .ar-annotation-panel p { margin: 20px 0 0; color: var(--ink); font-size: 17px; line-height: 1.55; white-space: pre-wrap; }
-body.ar-active > *:not(#camerafeed):not(#exit-ar):not(#ar-resources):not(#ar-annotation-panel) { visibility: hidden; }
+body.ar-active > *:not(#religion-ar-scene):not(#exit-ar):not(#ar-resources):not(#ar-annotation-panel) { visibility: hidden; }
 @media (max-width: 900px) {
   .topbar { gap: 18px; padding: 0 5vw; }
   .status-pill { display: none; }
